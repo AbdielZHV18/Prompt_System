@@ -1,40 +1,47 @@
 #pragma once
 #include <string>
-#include <cstdint>
 #include <format>
+#include <type_traits>
 
-class Choice
-{
-	public:
-		Choice() = default;
-		Choice(const Choice&) = default;
-		Choice(Choice&) = default;
-		Choice& operator=(const Choice&) = default;
-		Choice& operator=(Choice&) = default;
+template <typename T>
+concept Valid_Choice_Type =
+    !std::is_pointer_v<std::remove_cvref_t<T>> &&
+    !std::is_array_v<std::remove_cvref_t<T>>;
 
-		Choice(const std::string& text, const std::uint16_t value)
-			: text(text), value(value)
-		{}
+template<Valid_Choice_Type T>
+class Choice{
+    public:
+        Choice()=default;
+        Choice(const Choice&)=default;
+        Choice(Choice&&)=default;
+        Choice& operator=(const Choice&)=default;
+        Choice& operator=(Choice&&)=default;
 
-		const std::string& get_text()const;
-		const std::uint16_t get_value()const;
+        Choice(const T& value, const std::string& text):
+        text(text), value(value)
+        {}
 
-		void set_text(const std::string& text);
-		void set_value(std::uint16_t value);
+        //Getter and Setter
+        const T& get_value()const{return this->value;}
+        const std::string& get_text()const{return this->text;}
 
-	private:
-		std::string text;
-		std::uint16_t value;
+        void set_value(const T& value){this->value = value;}
+        void set_text(const std::string& text){this->text = text;}
+        
+    private:
+        std::string text;
+        T value;
 };
 
-template<>
-struct std::formatter<Choice> {
+template<Valid_Choice_Type T>
+struct std::formatter<Choice<T>> {
     constexpr auto parse(std::format_parse_context& ctx) {
         return ctx.begin();
     }
 
-    auto format(const Choice& choice, std::format_context& ctx) const {
-        return std::format_to(ctx.out(), "{}: {}", choice.get_text(), choice.get_value());
+    auto format(const Choice<T>& choice, std::format_context& ctx) const {
+        if constexpr(std::is_floating_point_v<T>)
+            return std::format_to(ctx.out(), "Text: [{}] || Value: [{:.2f}]", choice.get_text(), choice.get_value());
+        return std::format_to(ctx.out(), "Text: [{}] || Value: [{}]", choice.get_text(), choice.get_value());
     }
 };
-
